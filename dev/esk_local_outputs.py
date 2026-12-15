@@ -20,7 +20,7 @@ def output_routes(catalog):
     return [dict(serviceId=int(row.service_id), instanceId=row.instance_id)
             for row in catalog.services if row.transports & 2 and (
                 (row.service_id == 7 and row.instance_id == 0 and row.max_request_bytes >= 8 and row.max_reply_bytes >= 4)
-                or (row.service_id == 12 and row.instance_id in (0, 1)
+                or (row.service_id == 12 and row.instance_id in (0, 1, 2, 3)
                     and row.max_request_bytes >= 16 and row.max_reply_bytes >= 24))]
 
 
@@ -52,7 +52,7 @@ class LocalOutputs(IdleGrants):
         address, identity = selection
         service, instance = body.get("serviceId"), body.get("instanceId")
         if (type(service) is not int or type(instance) is not int or
-                (service, instance) not in ((7, 0), (12, 0), (12, 1)) or body.get("deviceId") != identity.hex()):
+                (service, instance) not in ((7, 0), (12, 0), (12, 1), (12, 2), (12, 3)) or body.get("deviceId") != identity.hex()):
             raise ValueError("Invalid board or output route")
         key = selection, service, instance
         with self.lock, ExitStack() as stack:

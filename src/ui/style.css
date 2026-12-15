@@ -234,6 +234,8 @@ html, body {
 #bridge-controls button:not(.select-trigger) { align-self: flex-start; }
 #bridge-controls .panel-note { margin: 0; }
 #bridge-controls output { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
+#bus-pinout { display: block; max-width: 32ch; line-height: 1.35; white-space: normal; margin-top: 4px; }
+#bus-pinout[hidden], #bus-i2c-speed[hidden], #bridge-controls .field[hidden] { display: none; }
 #bridge-result:empty { display: none; }
 #esk-home-title { font-size: clamp(32px, 7vw, 48px); letter-spacing: -.04em; margin: 0 0 1.5rem; }
 #esk-home h2 { font-size: 1.15rem; margin: 0; }

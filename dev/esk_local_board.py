@@ -114,6 +114,8 @@ def status(client):
                          ", ".join(resources) or "None", "Read-only"])
     resources = [[f"#{r.resource_id} / {r.resource_type.name.title()}", r.sharing.name.title(), str(r.capacity),
                   f"{r.minimum}..{r.maximum}", r.unit.name.lower()] for r in catalog.resources]
+    if limits and device.firmware_version >= 0x3b00:
+        limits["scanSpeed"] = True
     return dict(deviceId=device.device_id.hex(), boot=str(device.boot_id), firmware=device.firmware_version,
                 hardwareId=device.hardware_id, captureMaxSamples=maximum, captureRates=list(rates),
                 captureTriggerRates=list(RATES) if maximum and trigger_supported(catalog) else [],
@@ -184,11 +186,24 @@ class LocalBoards:
                     if body.get("deviceId") != identity.hex():
                         raise ValueError("Selected SPI board changed. Refresh Home.")
                     return spi_transfer(device, catalog, body)
+                hz, scan = body.get("hz", 0), body.get("scan", False)
+                if type(hz) is not int or hz not in (0, 100000, 400000) or type(scan) is not bool:
+                    raise ValueError("Invalid I2C settings")
+                if hz or scan:
+                    if state.firmware_version < 0x3b00 or body.get("deviceId") != identity.hex():
+                        raise ValueError("Check I2C firmware and board identity")
+                if scan:
+                    with device.i2c() as bus:
+                        if hz:
+                            bus.set_speed(hz)
+                        return bytes(bus.scan())
                 data, count, target = body.get("data"), body.get("count"), body.get("address")
                 if (not isinstance(data, list) or len(data) > 116 or type(count) is not int or not 0 <= count <= 116
                         or not (count or data) or any(type(n) is not int or not 0 <= n <= 255 for n in data)):
                     raise ValueError("Invalid I2C transfer")
                 with device.i2c() as bus:
+                    if hz:
+                        bus.set_speed(hz)
                     if not data:
                         return bus.read(target, count)
                     if count:

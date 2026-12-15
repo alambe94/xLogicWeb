@@ -13,6 +13,16 @@ export function parseHex(text: string): Uint8Array {
 export function hexBytes(data: Uint8Array): string {
   return Array.from(data, b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
 }
+export function i2cSpeed(hz: number): BridgeCommand {
+  requireField(hz === 100000 || hz === 400000, 'Choose 100 or 400 kHz.');
+  const payload = new Uint8Array(4);
+  new DataView(payload.buffer).setUint32(0, hz, true);
+  return {op: 5, payload, reply: 0};
+}
+export function scanAddresses(data: Uint8Array): Uint8Array {
+  requireField(data.every((a, i) => a >= 8 && a <= 0x77 && (!i || a > data[i-1]!)), 'Invalid I2C scan response.');
+  return data;
+}
 export function i2cCommand(address: number, write: Uint8Array, count: number): BridgeCommand {
   requireField(Number.isInteger(address) && address >= 8 && address <= 0x77, 'Address must be 0x08–0x77.');
   requireField(Number.isInteger(count) && count >= 0 && count <= 1024 && (count || write.length), 'Invalid I²C read length or empty write.');
@@ -83,6 +93,9 @@ export async function bulkCommand(device: USBDevice, input: number, output: numb
     throw Error('Bus busy.');
   if (status)
     throw Error(service + ' transaction rejected (0x' + status.toString(16) + ').');
+  if (service === 'I2C' && command.op === 4) {
+    return scanAddresses(new Uint8Array(r.buffer, r.byteOffset + 44, r.byteLength - 44));
+  }
   requireField(r.byteLength === 44 + command.reply, uncertain);
   return new Uint8Array(r.buffer, r.byteOffset + 44, command.reply);
 }
