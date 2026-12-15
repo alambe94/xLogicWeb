@@ -1,6 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { strict as assert } from 'node:assert';
-import { bulkCommand, hexBytes, i2cCommand, parseHex, spiCommands, spiReceiveBytes } from './eskBridgeFrames.js';
+import { connector, periodNs, pwmInstances } from './eskBridgeProfile.js';
+import { i2cSpeed, scanAddresses, bulkCommand, hexBytes, i2cCommand, parseHex, spiCommands, spiReceiveBytes } from './eskBridgeFrames.js';
+const perf = { hardwareId: 0x534b3634, firmware: 0x3b01,
+  features: [3, 2, 0, 1].map(instance => ({name:'PWM', instance, enabled:true})),
+  outputRoutes: [0, 2, 3].map(instanceId => ({serviceId:12, instanceId})) };
+assert.deepEqual(pwmInstances(perf, true), [0, 1, 2, 3]);
+assert.deepEqual(pwmInstances(perf, false), [0, 2, 3]);
+const legacy = {...perf, firmware:0x3200, features:perf.features.slice(2)};
+assert.deepEqual(pwmInstances(legacy, true), [0, 1]);
+assert.equal(connector(legacy, 'PWM', 0), '');
+assert.equal(connector({...perf, hardwareId:1}, 'PWM', 0), '');
+assert.deepEqual(pwmInstances(undefined, true), []);
+assert.equal(connector(perf, 'I2C', 0), 'I2C2 / J1.1 SDA, J1.3 SCL');
+assert.deepEqual([0,1,2,3].map(i => connector(perf, 'PWM', i)), [
+  'A: J3.8 / B: J3.7', 'A: J3.3 / B: J3.5', 'A: J3.4 / B: J3.6', 'A: J3.1 / B: J3.2']);
+assert.equal(periodNs(100, 'kHz'), 10000);
+assert.equal(periodNs(100000, 'Hz'), 10000);
+assert.equal(periodNs(10000, 'ns'), 10000);
+for (const value of [NaN, Infinity, -1, 0, 1e-8]) assert.throws(() => periodNs(value, 'Hz'));
+for (const hz of [100000, 400000]) {
+  const op = i2cSpeed(hz);
+  assert.equal(op.op, 5);
+  assert.equal(new DataView(op.payload.buffer).getUint32(0,true), hz);
+}
+assert.throws(() => i2cSpeed(200000));
+for (const invalid of [[7], [120], [8,8], [20,19]]) assert.throws(() => scanAddresses(Uint8Array.from(invalid)));
 const pointer = parseHex('00 00');
 assert.deepEqual([...i2cCommand(0x51, pointer, 2).payload], [81, 0, 2, 0, 2, 0, 0, 0]);
 assert.deepEqual([...i2cCommand(0x51, pointer, 0).payload], [81, 0, 2, 0, 0, 0]);
@@ -24,6 +49,23 @@ assert.deepEqual(spi.map(c => c.op), [4, 5, 1]);
 assert.deepEqual([...spi[0].payload], [1, 1]);
 assert.deepEqual([...spi[2].payload], [0, 0, 1, 0, 85]);
 assert.throws(() => spiCommands(4, 1000000, pointer));
+for (const addresses of [[], [8, 81, 119], [9, 9]]) {
+  let packet;
+  const device = {
+    async transferOut(_, data) { packet = data; return {status:'ok', bytesWritten:data.length}; },
+    async transferIn() {
+      const data = new Uint8Array(44 + addresses.length);
+      data.set(packet);
+      data[33] = 0;
+      data[34] = addresses.length;
+      data.set(addresses, 44);
+      return {status:'ok', data:new DataView(data.buffer)};
+    },
+  };
+  const scan = bulkCommand(device, 1, 2, 'I2C', 17, 7n, 8n, 2, {op:4, payload:new Uint8Array(), reply:0});
+  if (addresses[0]===9) await assert.rejects(scan);
+  else assert.deepEqual([...await scan],addresses);
+}
 for (const fault of ['ok', 'busy', 'nack', 'wrong ID', 'truncated', 'uncertain OUT']) {
   let sent = new Uint8Array(), writes = 0;
   const device = {

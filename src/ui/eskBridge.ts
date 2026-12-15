@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { selectControl, type SelectOptionTuple } from './select.js';
-import { hexBytes, i2cCommand, parseHex, spiCommands, spiReceiveBytes } from '../device/eskBridgeFrames.js';
+import { connector, periodNs, pwmInstances } from '../device/eskBridgeProfile.js';
+import { hexBytes, i2cCommand, i2cSpeed, scanAddresses, parseHex, spiCommands, spiReceiveBytes } from '../device/eskBridgeFrames.js';
 import { readUsbBoardStatus, runUsbBridge } from '../device/eskUsbHome.js';
-import { transferBoardI2c, transferBoardSpi, type BoardStatus } from '../device/eskPairedBoard.js';
+import { enhancedI2c, transferBoardI2c, transferBoardSpi, type BoardStatus } from '../device/eskPairedBoard.js';
 import { gpioCommand, openOutputs, pwmCommand, pwmTiming, type OutputHandle } from '../device/eskOutputs.js';
 import { BridgeUart, eskSerial } from '../device/eskSerial.js';
 import { openEthernetUart } from '../device/eskEthernetUart.js';
@@ -24,7 +25,23 @@ export function initBridgeTools() {
   }
   const choices = (...values: string[]): SelectOptionTuple[] => values.map(v => [v, v]);
   const protocol = picker('bridge-protocol', 'Protocol', [['I2C', 'I²C'], ...choices('UART', 'SPI', 'CAN', 'GPIO', 'PWM')]);
-  const operation = picker('bus-operation', 'Operation', [['read', 'Read'], ['write', 'Write'], ['combined', 'Write then read']]);
+  const transactions: SelectOptionTuple[] = [['read', 'Read'], ['write', 'Write'], ['combined', 'Write then read']];
+  let operation = picker('bus-operation', 'Operation', transactions);
+  const speed = picker('bus-i2c-speed', 'Bus speed', [['0', 'Default'], ['100000', '100 kHz'], ['400000', '400 kHz']]);
+  const unit = picker('bus-unit', 'PWM unit', choices('ns', 'Hz', 'kHz'));
+  let lastUnit = unit.value;
+  unit.addEventListener('change', () => {
+    const field = input('period');
+    const ns = field.valueAsNumber;
+    const scale = (u: string) => u === 'Hz' ? 1e9 : 1e6;
+    const period = lastUnit === 'ns' ? ns : scale(lastUnit) / ns;
+    const value = unit.value === 'ns' ? Math.round(period) : scale(unit.value) / period;
+    field.min = unit.value === 'ns' ? '1' : '0';
+    field.step = unit.value === 'ns' ? '1' : 'any';
+    field.value = Number.isFinite(value) && value > 0 ? String(Number(value.toPrecision(12))) : '';
+    byId('bus-period-label').textContent = unit.value === 'ns' ? 'Period (ns)' : 'Frequency (' + unit.value + ')';
+    lastUnit = unit.value;
+  });
   const bits = picker('bus-bits', 'Data bits', choices('8', '7'));
   const parity = picker('bus-parity', 'Parity', choices('none', 'odd', 'even'));
   const stop = picker('bus-stop', 'Stop bits', choices('1', '2'));
@@ -33,7 +50,25 @@ export function initBridgeTools() {
   const canAction = picker('bus-can-action', 'Operation', [['loopback', 'Internal loopback'], ['listen', 'Listen for one frame'], ['send', 'Send frame']]);
   const bitrate = picker('bus-bitrate', 'Bitrate (bit/s)', choices('125000', '250000', '500000', '1000000'), '500000');
   const gpioAction = picker('bus-gpio-action', 'Operation', [['configure', 'Configure outputs'], ['write', 'Write levels']]);
-  const timer = picker('bus-timer', 'Timer', [['0', 'PWM/0'], ['1', 'PWM/1']]);
+  let timer = picker('bus-timer', 'Timer', [['', 'Unavailable']]);
+  let timerKey = '', extended = false;
+  function refreshCapabilities() {
+    const instances = pwmInstances(board, !!device);
+    if (instances.join(',') !== timerKey) {
+      timerKey = instances.join(',');
+      const options: SelectOptionTuple[] = instances.map(n => [String(n), 'PWM/' + n]);
+      if (!options.length) options.push(['', 'Unavailable']);
+      timer = picker('bus-timer', 'Timer', options, options.find(([key]) => key === timer.value)?.[0] ?? options[0]![0]);
+      timer.addEventListener('change', render);
+    }
+    const extra = !!board && (device ? board.firmware >= 0x3b00 : enhancedI2c(board));
+    if (extra !== extended) {
+      extended = extra;
+      operation = picker('bus-operation', 'Operation', extra ? [...transactions, ['scan', 'Scan bus']] : transactions);
+      operation.addEventListener('change', render);
+      byId('bus-i2c-speed').hidden = !extra;
+    }
+  }
   const pwmMask = picker('bus-pwm-mask', 'Outputs', [['1', 'A'], ['2', 'B'], ['3', 'A and B']]);
   const release = byId<HTMLButtonElement>('bus-release');
   let outputs: OutputHandle | undefined;
@@ -44,6 +79,7 @@ export function initBridgeTools() {
   let uart: Pick<BridgeUart,'send'|'receive'|'close'> | undefined;
   let received = new Uint8Array();
   function available(name: string) {
+    if (name === 'PWM' && timer.value === '') return false;
     const instance = name === 'PWM' ? Number(timer.value) : 0;
     if (!board?.features.some(f => f.name === name && f.instance === instance && f.enabled)) return false;
     if (device) return name !== 'UART' || !!eskSerial;
@@ -54,6 +90,7 @@ export function initBridgeTools() {
   function commandLabel(name: string): string {
     switch (name) {
       case 'GPIO': return gpioAction.value === 'configure' ? 'Configure outputs' : 'Write levels';
+      case 'I2C': return operation.value === 'scan' ? 'Scan 0x08-0x77' : 'Run transaction';
       case 'PWM': return 'Apply and start PWM';
       case 'SPI': return spiAction.value === 'receive' ? 'Receive' : 'Transfer';
       case 'UART': return 'Send bytes';
@@ -64,7 +101,10 @@ export function initBridgeTools() {
   function render() {
     byId('bus-gpio-mask-label').textContent = board ? 'Output mask (hex, bits 0–' + (board.firmware >= 0x3200 ? 7 : 6) + ')' : 'Output mask (hex)';
     protocol.disabled = busy || !!uart || !!outputs;
-    timer.disabled = !!outputs;
+    timer.disabled = busy || !!outputs || timer.value === '';
+    const pins = byId('bus-pinout');
+    pins.textContent = connector(board, protocol.value, timer.value === '' ? -1 : Number(timer.value));
+    pins.hidden = !pins.textContent;
     release.hidden = !outputs;
     release.disabled = busy;
     const name = protocol.value;
@@ -81,8 +121,13 @@ export function initBridgeTools() {
       field.disabled = id === 'spi-tx' ? receive : !receive;
       field.closest('label')!.hidden = field.disabled;
     }
-    input('write').disabled = operation.value === 'read';
-    input('count').disabled = operation.value === 'write';
+    const scan = operation.value === 'scan';
+    for (const id of ['address', 'write', 'count']) {
+      const field = input(id);
+      field.disabled = scan || (id === 'write' && operation.value === 'read') ||
+        (id === 'count' && operation.value === 'write');
+      field.closest('label')!.hidden = field.disabled;
+    }
     input('can-id').disabled = input('can-tx').disabled = canAction.value === 'listen';
     input('baud').disabled = bits.disabled = parity.disabled = stop.disabled = !!uart;
     port.disabled = busy || !available('UART');
@@ -161,12 +206,20 @@ export function initBridgeTools() {
     if (run.disabled || !available(protocol.value)) return;
     void operate(async (d, b, token) => {
       if (protocol.value === 'I2C') {
-        const op = operation.value;
+        const op = operation.value, hz = extended ? Number(speed.value) : 0;
+        const setup = hz ? [i2cSpeed(hz)] : [];
+        if (op === 'scan') {
+          requireField(extended, 'Scan is unavailable on this connection.');
+          if (!window.confirm('Probe addresses 0x08-0x77 with reads? This can affect attached devices.')) return 'Scan cancelled';
+          const data = d ? await runUsbBridge(d, b, 'I2C', [...setup, {op: 4, payload: new Uint8Array(), reply: 0}])
+            : await transferBoardI2c(b, 0, new Uint8Array(), 0, hz, true);
+          return data.length ? 'ACK: ' + hexBytes(scanAddresses(data)).split(' ').map(n => '0x' + n).join(', ') : 'No addresses acknowledged';
+        }
         const tx = op === 'read' ? new Uint8Array() : parseHex(input('write').value);
         requireField(op === 'read' || tx.length, 'Enter I²C write bytes.');
         const address = hexNumber(input('address').value), count = op === 'write' ? 0 : input('count').valueAsNumber;
-        const reply = d ? await runUsbBridge(d, b, 'I2C', [i2cCommand(address, tx, count)])
-          : await transferBoardI2c(b, address, tx, count);
+        const reply = d ? await runUsbBridge(d, b, 'I2C', [...setup, i2cCommand(address, tx, count)])
+          : await transferBoardI2c(b, address, tx, count, hz);
         return reply.length ? hexBytes(reply) : tx.length + ' bytes written';
       }
       if (protocol.value === 'UART') {
@@ -179,7 +232,7 @@ export function initBridgeTools() {
         const bus = protocol.value, isPwm = bus === 'PWM';
         const instance = isPwm ? Number(timer.value) : 0;
         const mask = Number(pwmMask.value);
-        const command = isPwm ? pwmCommand(input('period').valueAsNumber, mask,
+        const command = isPwm ? pwmCommand(periodNs(input('period').valueAsNumber, unit.value), mask,
           mask & 1 ? input('duty-a').valueAsNumber : 0, mask & 2 ? input('duty-b').valueAsNumber : 0)
           : gpioCommand(b.firmware, gpioAction.value === 'configure', hexNumber(input('gpio-mask').value), hexNumber(input('gpio-high').value));
         const reconfigure = !!outputs;
@@ -246,6 +299,7 @@ export function initBridgeTools() {
     }
     device = next;
     board = status;
+    refreshCapabilities();
     render();
   };
 }

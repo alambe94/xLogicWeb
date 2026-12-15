@@ -51,6 +51,26 @@ class LocalOutputTests(unittest.TestCase):
     def call(self, token, seq, op, **fields):
         return self.boards.request(dict(self.fields, token=token, id=seq, op="lan_outputs_" + op) | fields)
 
+    def test_perfboard_routes_and_i2c(self):
+        self.catalog.device.firmware_version = 0x3b01
+        for instance in (2, 3):
+            with self.assertRaises(ValueError):
+                self.open(12, instance)
+            self.catalog.services.append(SimpleNamespace(service_id=12, instance_id=instance, transports=2,
+                                                         max_request_bytes=16, max_reply_bytes=24))
+            token = self.open(12, instance)
+            self.client.pwm.assert_called_with(instance)
+            self.call(token, 1, "close")
+        body = dict(self.fields, op="lan_i2c", deviceId=self.identity.hex(), scan=True, hz=100000)
+        bus = self.client.i2c.return_value.__enter__.return_value
+        bus.scan.return_value = (8, 81)
+        self.assertEqual(self.boards.request(body), bytes([8, 81]))
+        bus.set_speed.assert_called_once_with(100000)
+        for invalid in (dict(hz=800000), dict(scan=1), dict(deviceId="other")):
+            with self.assertRaises(ValueError):
+                self.boards.request(body | invalid)
+        bus.scan.assert_called_once()
+
     def test_owned_gpio_holds_and_does_not_replay(self):
         token = self.open()
         with self.assertRaisesRegex(ValueError, "busy"):

@@ -152,12 +152,13 @@
     <div class="bridge-workspace">
       <section id="bridge-controls" class="panel-section-body">
         <button class="mini" id="bridge-connect" type="button" data-i18n="home.connectUsb" hidden>Connect via USB</button>
-        <div id="bridge-protocol"></div>
+        <div><div id="bridge-protocol"></div><small id="bus-pinout" hidden></small></div>
         <form id="bridge-form">
           <fieldset class="panel-section-body" data-bus="I2C">
             <legend class="panel-section-head">I²C transaction</legend>
             <label class="field"><span>7-bit address (hex, 0x08–0x77)</span><input class="viewer-input" id="bus-address" maxlength="4" required></label>
             <div id="bus-operation"></div>
+            <div id="bus-i2c-speed" hidden></div>
             <label class="field"><span>Write bytes (hex)</span><input class="viewer-input" id="bus-write" required></label>
             <label class="field"><span>Read bytes</span><input class="viewer-input" id="bus-count" type="number" min="1" max="1024" value="16" required></label>
           </fieldset>
@@ -198,7 +199,8 @@
             <legend class="panel-section-head">PWM output</legend>
             <div id="bus-timer"></div>
             <div id="bus-pwm-mask"></div>
-            <label class="field"><span>Period (ns)</span><input class="viewer-input" id="bus-period" type="number" min="1" max="4294967295" value="1000000" required></label>
+            <div id="bus-unit"></div>
+            <label class="field"><span id="bus-period-label">Period (ns)</span><input class="viewer-input" id="bus-period" type="number" min="1" max="4294967295" value="1000000" required></label>
             <label class="field"><span>Duty A (%)</span><input class="viewer-input" id="bus-duty-a" type="number" min="0" max="100" step="0.1" value="50" required></label>
             <label class="field"><span>Duty B (%)</span><input class="viewer-input" id="bus-duty-b" type="number" min="0" max="100" step="0.1" value="0" required></label>
           </fieldset>

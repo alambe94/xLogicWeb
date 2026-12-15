@@ -88,7 +88,7 @@ export async function capturePairedBoard(): Promise<{ samples: Uint8Array; ticks
 
 interface Feature { name: string; instance: number; enabled: boolean; ownership: string }
 interface Catalog { services: string[][]; resources: string[][] }
-interface I2cLimits { write: number; writeRead: number; read: number }
+interface I2cLimits { scanSpeed?: boolean; write: number; writeRead: number; read: number }
 export interface UartLimits { write: number; read: number }
 export interface OutputRoute { serviceId: 7 | 12; instanceId: number }
 export interface BoardStatus { deviceId: string; boot: string; firmware: number; hardwareId?: number; networkManagement?: boolean; captureMaxSamples?: number; captureRates?: number[]; captureTriggerRates?: number[]; capturePreTriggerPercents?: number[]; captureHistoryProfiles?: HistoryProfile[]; features: Feature[]; catalog?: Catalog; i2cLimits?: I2cLimits | null; spiLimits?: {transfer: number} | null; uartLimits?: UartLimits | null; outputRoutes?: OutputRoute[] }
@@ -145,13 +145,21 @@ export async function withBoardManagement<T>(board: BoardStatus, run: (exchange:
   }
 }
 
-export async function transferBoardI2c(board: BoardStatus, address: number, data: Uint8Array, count: number): Promise<Uint8Array> {
+export function enhancedI2c(board: BoardStatus): boolean {
+  return !!localBoard() && board.i2cLimits?.scanSpeed === true;
+}
+
+export async function transferBoardI2c(board: BoardStatus, address: number, data: Uint8Array, count: number, hz = 0, scan = false): Promise<Uint8Array> {
+  if ((scan || hz !== 0) && (!enhancedI2c(board) || ![0, 100000, 400000].includes(hz)))
+    throw new Error('I2C scan and speed require an updated local Ethernet helper.');
+  if (scan) return new Uint8Array(await (await localRequest('lan_i2c',
+    {boot: board.boot, deviceId: board.deviceId, scan: true, hz})).arrayBuffer());
   const limits = board.i2cLimits;
   if (!limits || !Number.isInteger(address) || address < 8 || address > 0x77 ||
       !Number.isInteger(count) || count < 0 || count > limits.read || (!data.length && !count) ||
       data.length > (count ? limits.writeRead : limits.write)) throw new Error('I²C transaction exceeds the board’s Ethernet limits.');
   const reply = localBoard() ? new Uint8Array(await (await localRequest('lan_i2c',
-    {boot: board.boot, data: Array.from(data), address, count})).arrayBuffer()) : await request({type: 'xesk.i2c.v1', deviceId: board.deviceId, boot: board.boot,
+    {boot: board.boot, deviceId: board.deviceId, data: Array.from(data), address, count, ...(hz ? {hz} : {})})).arrayBuffer()) : await request({type: 'xesk.i2c.v1', deviceId: board.deviceId, boot: board.boot,
     command: data.length ? (count ? 3 : 1) : 2, address, data, count});
   if (!(reply instanceof Uint8Array) || reply.length !== count) throw new Error('Invalid Ethernet I²C reply.');
   return reply;
@@ -191,9 +199,9 @@ export async function readBoardStatus(): Promise<BoardStatus> {
     throw new Error('Invalid ESK device catalog');
   }
   const routes = data.outputRoutes;
-  if (routes !== undefined && (!Array.isArray(routes) || routes.length > 3 ||
+  if (routes !== undefined && (!Array.isArray(routes) || routes.length > 5 ||
       routes.some(r => !r || !(r.serviceId === 7 && r.instanceId === 0 ||
-        r.serviceId === 12 && [0, 1].includes(r.instanceId))) ||
+        r.serviceId === 12 && [0, 1, 2, 3].includes(r.instanceId))) ||
       new Set(routes.map(r => r.serviceId + '/' + r.instanceId)).size !== routes.length ||
       (routes.length > 0 && data.firmware < 0x3200))) throw new Error('Invalid Ethernet output routes.');
   const max = data.captureMaxSamples;
