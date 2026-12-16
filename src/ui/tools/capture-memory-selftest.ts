@@ -329,7 +329,7 @@ function toggle(
   const app = fs.readFileSync('src/ui/app.ts', 'utf8');
   const sinkStart = app.indexOf('await sourceDevice.start(cfg, (chunk) => {');
   const sink = app.slice(sinkStart, app.indexOf('onTriggerState: (state, triggerSampleIndex) => {', sinkStart));
-  const save = app.slice(app.indexOf('private async save(format: CaptureFileFormat)'),
+  const save = app.slice(app.indexOf('private async save(format: CaptureFileFormat,'),
     app.indexOf('private setSaveProgress('));
   check('the sink stops through captureFilled and turns allocation failures into a typed abort',
     sinkStart > 0 && !sink.includes("stopCapture('completed')") &&
@@ -339,7 +339,7 @@ function toggle(
       app.includes("cause: 'memory',"),
     `filled=${(sink.match(/this\.captureFilled\(\)/g) ?? []).length}`);
   check('both save paths stream bounded parts with progress and the typed failure notice',
-    save.includes('planLwcap(store, this.channels.map((c) => c.name))') &&
+    save.split('planLwcap(store, this.channels.slice(0, store.channelCount).map(c => c.name))').length === 3 &&
     !save.includes('saveLwcap(store,') &&
       (save.match(/this\.writeLwcapWithProgress\(/g) ?? []).length === 2 &&
       save.includes("this.fail('error.save', e, undefined, saveFailureNotice(e));"),

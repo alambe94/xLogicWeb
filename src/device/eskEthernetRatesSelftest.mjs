@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { boardCaptureMaximum, boardCaptureRates, readBoardStatus, receiveBoardCapture, withBoardManagement } from './eskPairedBoard.js';
 
-const origin = 'http://lab-bench-alsaad.dhcp.ti.com:5555';
+const origin = 'http://lab-bench:5555';
 globalThis.location = new URL('https://example.org/#' + new URLSearchParams({eskBoard: origin}));
 globalThis.window = new EventTarget();
 const rates = [333333333, 166666666, 83333333, 41666666];

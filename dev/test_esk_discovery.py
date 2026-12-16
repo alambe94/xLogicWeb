@@ -10,10 +10,22 @@ from esk_native import Recordings
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_dns_suffixes_are_explicit_and_validated(self):
+        from esk_discovery import parse_zones, board_name
+        self.assertEqual(parse_zones(""), ())
+        self.assertEqual(parse_zones(" Lab.Example, devices.example "), ("lab.example", "devices.example"))
+        with patch("esk_discovery.DHCP_ZONES", ()):
+            self.assertFalse(board_name("scope.lab.example"))
+            self.assertTrue(board_name("scope"))
+        for value in ("*.example", "x..example", "bad.local", "com", "1.2.3", 'x.example"'):
+            with self.assertRaises(ValueError):
+                parse_zones(value)
+
+    @patch("esk_discovery.DHCP_ZONES", ("lab.example",))
     def test_public_package_resolves_without_optional_lan_adapter(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = Recordings(Path(tmp), None, None, None)
-            for host in ("lab-bench-alsaad", "LAB.dhcp.ti.com", "lab.local"):
+            for host in ("lab-bench", "LAB.lab.example", "lab.local"):
                 body = dict(op="resolve_board", host=host, port=5555)
                 answer = (None, None, None, None, ("10.1.2.3", 5555))
                 public = (None, None, None, None, ("8.8.8.8", 5555))

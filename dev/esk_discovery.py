@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Browse resident ESK services using bounded, per-interface legacy-unicast mDNS."""
 import contextlib
+import os
 from ipaddress import IPv4Address, IPv4Network
 import re
 import secrets
@@ -13,12 +14,29 @@ SERVICE = (b"_xlogic", b"_tcp", b"local")
 
 
 NETWORKS = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")))
-DHCP_ZONES = ("dhcp.ti.com",)
 LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
 
 
+def parse_zones(value):
+    zones = []
+    for part in value.split(","):
+        zone = part.strip().lower()
+        if not zone:
+            continue
+        labels = zone.split(".")
+        if (not part.isascii() or len(zone) > 251 or len(labels) < 2 or
+                not all(LABEL.fullmatch(label) for label in labels) or
+                labels[-1] == "local" or not labels[-1].isalpha()):
+            raise ValueError("Invalid DNS suffix in XESK_DHCP_ZONES")
+        zones.append(zone)
+    return tuple(zones)
+
+
+DHCP_ZONES = parse_zones(os.environ.get("XESK_DHCP_ZONES", ""))
+
+
 def board_name(host):
-    if not host.isascii():
+    if not host.isascii() or len(host) > 253:
         return False
     name, dot, zone = host.lower().partition(".")
     if not LABEL.fullmatch(name):

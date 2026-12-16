@@ -85,28 +85,30 @@ class LocalBoardTests(unittest.TestCase):
 
     def test_unlisted_and_ambiguous_names_never_reach_dns(self):
         with patch("socket.getaddrinfo") as lookup:
-            for host in ("a.", "b..", "a.local.", "a.dhcp.ti.com.", "lab.example.org", "a.b.dhcp.ti.com",
-                         "lab.dhcp.ti.com.example", "a" * 64, "-board", "board-", "localhost", "123", "0x7f000001",
+            for host in ("a.", "b..", "a.local.", "a.lab.example.", "lab.example.org", "a.b.lab.example",
+                         "lab.lab.example.example", "a" * 64, "-board", "board-", "localhost", "123", "0x7f000001",
                          "lab\u0131", "board\n", "127.1", "010.0.0.1", "8.8.8.8"):
                 with self.subTest(host=host), self.assertRaises(ValueError):
                     locator(host, 5555)
             lookup.assert_not_called()
 
+    @patch("esk_discovery.DHCP_ZONES", ("lab.example",))
     def test_navigation_and_capture_pin_the_same_private_address(self):
         from esk_lan import board_locator
         address = (None, None, None, None, ("10.1.2.3", 5555))
         with patch("socket.getaddrinfo", return_value=[address, address]):
-            self.assertEqual(locator("LAB.dhcp.ti.com", 5555), "tcp://10.1.2.3:5555")
-            self.assertEqual(board_locator("tcp://LAB.dhcp.ti.com:5555"), "tcp://10.1.2.3:5555")
+            self.assertEqual(locator("LAB.lab.example", 5555), "tcp://10.1.2.3:5555")
+            self.assertEqual(board_locator("tcp://LAB.lab.example:5555"), "tcp://10.1.2.3:5555")
         with patch("socket.getaddrinfo", return_value=[address, (None, None, None, None, ("8.8.8.8", 5555))]):
             with self.assertRaises(ValueError):
-                locator("LAB.dhcp.ti.com", 5555)
+                locator("LAB.lab.example", 5555)
 
+    @patch("esk_discovery.DHCP_ZONES", ("lab.example",))
     def test_dhcp_registered_dns_names_resolve_to_one_private_address(self):
-        for host in ("lab-bench", "lab-bench.dhcp.ti.com"):
+        for host in ("lab-bench", "lab-bench.lab.example"):
             with self.subTest(host=host), patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("172.24.132.233", 5555))]):
                 self.assertEqual(locator(host, 5555), "tcp://172.24.132.233:5555")
-        for host in ("lab-bench", "lab-bench.dhcp.ti.com"):
+        for host in ("lab-bench", "lab-bench.lab.example"):
             with self.subTest(host=host, case="public"), patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("8.8.8.8", 5555))]):
                 with self.assertRaisesRegex(ValueError, "lab LAN"):
                     locator(host, 5555)

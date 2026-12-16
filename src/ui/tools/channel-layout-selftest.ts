@@ -395,7 +395,7 @@ expectHeight('annotation lanes cannot push a channel below the minimum', 200, 32
     ? channelList.slice(dialogStart, rowStart) : '';
   const gearEntry = rowSource.includes("settings.className = 'ch-settings'") &&
     rowSource.includes("settings.setAttribute('aria-haspopup', 'dialog')") &&
-    rowSource.includes("settings.title = t('channels.settings', { index: cell.channel.index })") &&
+    rowSource.includes("settings.title = t('channels.settings', { index: physical })") &&
     rowSource.includes('settings.appendChild(settingsIcon())') &&
     rowSource.includes('this.settingsDialog.open(settings, cell)') &&
     rowSource.includes("cell.trigger.mode !== 'dont-care'") &&
@@ -445,7 +445,7 @@ expectHeight('annotation lanes cannot push a channel below the minimum', 200, 32
     (dialogSource.match(/'channel-settings-field channel-settings-kv'/g) ?? []).length === 3 &&
     dialogSource.includes("this.nameInput.className = 'channel-settings-name'") &&
     dialogSource.includes("button('', 'channel-name-reset')") &&
-    dialogSource.includes('this.nameInput.value = defaultChannelName(this.channel)') &&
+    dialogSource.includes('this.nameInput.value = defaultChannelName(this.physicalIndex)') &&
     dialogSource.includes('this.triggerFieldset.disabled = cell.trigger.disabled') &&
     dialogSource.includes('this.dialog.showModal()');
   const triggerChoices = channelList.includes(
@@ -465,7 +465,7 @@ expectHeight('annotation lanes cannot push a channel below the minimum', 200, 32
     dialogSource.includes("this.colorPalette.setAttribute('popover', 'auto')") &&
     dialogSource.includes('new HsvPicker(') &&
     dialogSource.includes('this.colorPicker.setColor(this.selectedColor)') &&
-    dialogSource.includes('channelColor(this.channel)') &&
+    dialogSource.includes('channelColor(this.physicalIndex)') &&
     dialogSource.includes("t('channels.resetColor', { index: channel })") &&
     dialogSource.includes('private syncColorSelection(): void') &&
     !channelList.includes('pendingColor') &&
@@ -695,7 +695,9 @@ expectHeight('annotation lanes cannot push a channel below the minimum', 200, 32
     'for (const cursor of this.cursors) cursor.marker.draw(this.overlay,',
     'this.overlay.drawHover(this.hover);',
   ];
-  const positions = paintOrder.map((needle) => drawSource.indexOf(needle));
+  // The download preview paints its own grid before the main drawing pass.
+  const frame = drawSource.indexOf(paintOrder[0]!);
+  const positions = paintOrder.map((needle) => drawSource.indexOf(needle, frame));
   const ordered = positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1]!));
   check('paint order is grid, lane surfaces, levels, overlays',
     drawSource.length > 0 && ordered,

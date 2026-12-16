@@ -722,7 +722,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         data = path.read_bytes()
         if path == self.server.dist / "index.html":
-            lan = b" data-local-board" if self.server.boards else b""
+            from esk_discovery import DHCP_ZONES
+            zones = ",".join(DHCP_ZONES).encode("ascii")
+            lan = b' data-dhcp-zones="' + zones + b'"'
+            if self.server.boards:
+                lan += b" data-local-board"
             data = data.replace(b"<head>", b'<head><meta name="esk-native-recorder" content="1" data-overview data-analysis data-loop data-ram-loop data-discovery' + lan + b'>', 1)
         self.reply(200, data, mimetypes.guess_type(path.name)[0] or "application/octet-stream")
 

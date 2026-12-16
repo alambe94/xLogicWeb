@@ -64,7 +64,7 @@ export const fr: Messages = {
   'home.changeConnection': 'Changer de connexion',
   'home.openBoardAddress': 'Ouvrir l’adresse de la carte',
   'home.boardAddress': 'Adresse de la carte',
-  'home.invalidAddress': 'Entrez une IPv4 du réseau local, un nom court ou un nom en .local ou .dhcp.ti.com, avec un port facultatif.',
+  'home.invalidAddress': 'Entrez une IPv4 locale, un nom court, un nom .local ou un nom dans une zone DNS configurée, avec un port facultatif.',
   'home.resolveAddress': 'Utilisez une IPv4 du réseau local ou ouvrez la visionneuse locale pour résoudre le nom.',
   'home.network': 'Réseau',
   'home.nameConnect': 'Connectez la carte pour afficher les paramètres réseau.',

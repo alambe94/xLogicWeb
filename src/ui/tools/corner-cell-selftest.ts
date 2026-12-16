@@ -222,7 +222,7 @@ const toolbar = between(html, '<div id="toolbar"', '<div id="main">') || between
     render.includes('if (last !== null && cornerViewEqual(last, next)) return;') &&
     draw.includes('this.renderCorner();') && clock.includes('this.renderCorner();') &&
     retranslate.includes('this.renderCorner();') &&
-    render.includes('this.captureStore') && render.includes('storeSamples: shown.length'),
+    render.includes('this.captureStore') && render.includes('storeSamples: download?.end ?? shown.length'),
     `render=${render.length}, draw=${draw.includes('this.renderCorner();')}, ` +
     `clock=${clock.includes('this.renderCorner();')}, locale=${retranslate.includes('this.renderCorner();')}`);
 }

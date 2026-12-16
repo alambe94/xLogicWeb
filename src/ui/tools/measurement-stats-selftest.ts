@@ -872,7 +872,7 @@ const stopReasonVocabulary:
     `repeat=${repeatWave.includes('this.captureSessionId += 1;')}, ` +
     `moved=${outsideSession.includes('this.captureSessionId += 1;')}`);
 
-  const adopt = between(app, 'private adoptCapture(', 'private async openExample(): Promise<void> {');
+  const adopt = between(app, 'private adoptCapture(', 'private async openEskCapture(');
   check('a replaced capture opens a new statistical population',
     adopt.includes('this.captureSessionId += 1;') &&
       adopt.includes('this.measurementStats = emptyMeasurementStats();') &&

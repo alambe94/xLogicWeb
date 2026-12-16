@@ -500,7 +500,8 @@ function sectionOf(analysis: FftAnalysis | null, over: Partial<FftSectionView> =
     `at=${at}, block=${block.length}, shared=${branch(shared)}, noTick=${branch(noTick)}`);
 
   const drawStart = app.indexOf('  private draw(force = true): void {');
-  const drawHead = drawStart < 0 ? '' : app.slice(drawStart, drawStart + 220);
+  const drawEnd = app.indexOf('if (this.repeatWaveHolding', drawStart);
+  const drawHead = drawStart < 0 || drawEnd < drawStart ? '' : app.slice(drawStart, drawEnd);
   check('a stopped FFT view is drawn event-driven through the ordinary frame path',
     drawHead.includes("if (this.viewMode === 'fft') {") &&
       drawHead.includes('this.drawFftView();') &&

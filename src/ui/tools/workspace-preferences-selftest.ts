@@ -1769,9 +1769,9 @@ const orderCarried = (body: string): boolean =>
   body.includes('restoreOrder(this.order, this.channels.length)') &&
   !body.includes('this.order = this.channels.map(');
 const orderWiring = orderCarried(deviceBody) && orderCarried(startBody) &&
-  app.split('this.order = this.channels.map((c) => c.index);').length === 2 &&
-  (app.split('private adoptCapture(')[1]?.split('private save(')[0] ?? '')
-    .includes('this.order = this.channels.map((c) => c.index);');
+  app.split('this.order = this.channels.map((_, physical) => this.physicalChannel(physical));').length === 2 &&
+  (app.split('private adoptCapture(')[1]?.split('private async openEskCapture(')[0] ?? '')
+    .includes('this.order = this.channels.map((_, physical) => this.physicalChannel(physical));');
 check('both channel-model resize sites keep the display order as a permutation of the new count',
   orderWiring,
   `device=${orderCarried(deviceBody)}, start=${orderCarried(startBody)}, wiring=${orderWiring}`);
@@ -1779,7 +1779,7 @@ check('both channel-model resize sites keep the display order as a permutation o
 const widthSetterBody = app.split('private setChannelWidth(channels: number): void')[1]
   ?.split('private afterChannelChange(')[0] ?? '';
 const afterMaskBody = app.split('private afterChannelChange(): void {')[1]?.split('\n  }')[0] ?? '';
-const adoptBody = app.split('private adoptCapture(')[1]?.split('private save(')[0] ?? '';
+const adoptBody = app.split('private adoptCapture(')[1]?.split('private async openEskCapture(')[0] ?? '';
 const adoptOnly = adoptBody.split('private saveItems(')[0] ?? '';
 const widthWiring = app.includes('private widthExplicit = false;') &&
   // Opening a file is the viewed capture: it never rewrites the next capture's width.

@@ -62,7 +62,7 @@ export const zhCN: Messages = {
   'home.changeConnection': '更改连接',
   'home.openBoardAddress': '打开开发板地址',
   'home.boardAddress': '开发板地址',
-  'home.invalidAddress': '请输入局域网 IPv4 地址、短名称或以 .local 或 .dhcp.ti.com 结尾的名称，可附加端口。',
+  'home.invalidAddress': '请输入局域网 IPv4 地址、短名称、.local 名称或已配置 DNS 区域中的名称，可附加端口。',
   'home.resolveAddress': '请输入局域网 IPv4 地址，或使用本地查看器解析开发板名称。',
   'home.network': '网络',
   'home.nameConnect': '连接开发板以查看网络设置。',

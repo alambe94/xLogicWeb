@@ -45,15 +45,15 @@ export class LoopStallWatch {
    * capture would be reported against this one's start - an "N ms into the capture"
    * that is negative by however long ago that capture ran.
    */
-  start(): void {
+  start(clock: () => number = () => performance.now()): void {
     this.stop();
     this.count = 0;
     this.maxMs = 0;
     this.maxAtMs = 0;
     this.samples.length = 0;
-    this.lastTick = performance.now();
+    this.lastTick = clock();
     this.timer = setInterval(() => {
-      const now = performance.now();
+      const now = clock();
       const stall = now - this.lastTick - THREAD_PROBE_MS;
       this.lastTick = now;
       if (stall < THREAD_STALL_THRESHOLD_MS) return;

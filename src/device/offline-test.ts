@@ -2344,24 +2344,28 @@ async function main(): Promise<void> {
     await new Promise((r) => setTimeout(r, 40));
     check('stop() leaves no timer behind', watch.count === settled, `${watch.count} vs ${settled}`);
 
+    // Windows may schedule a 4 ms interval at 16 ms. Simulate on-time ticks for
+    // idle and reset checks while retaining the real blocked-thread check above.
+    let tick = 0;
+    const idleClock = () => 4 * ++tick;
     const quick = new LoopStallWatch();
-    quick.start();
+    quick.start(idleClock);
     await new Promise((r) => setTimeout(r, THREAD_PROBE_WAIT_MS));
     quick.stop();
-    check('an idle thread is not reported as blocked', quick.count === 0,
+    check('an idle thread is not reported as blocked', tick > 1 && quick.count === 0,
       `count=${quick.count} max=${quick.maxMs.toFixed(1)}ms`);
 
     // The transport reuses one watch for every capture of a connection, and the overload
     // message reports `maxAtMs - started`: a stall carried over from an earlier capture
     // printed "-113258 ms into the capture".
-    const restarted = performance.now();
-    watch.start();
+    const previousTick = tick;
+    watch.start(idleClock);
     await new Promise((r) => setTimeout(r, THREAD_PROBE_WAIT_MS));
     watch.stop();
     check('a restarted stall probe forgets the previous capture\'s stalls',
       watch.count === 0 && watch.maxMs === 0 && watch.samples.length === 0 &&
-        (watch.maxAtMs === 0 || watch.maxAtMs >= restarted),
-      `count=${watch.count} max=${watch.maxMs.toFixed(1)}ms at=${watch.maxAtMs} start=${restarted}`);
+        watch.maxAtMs === 0 && tick > previousTick + 1,
+      `count=${watch.count} max=${watch.maxMs.toFixed(1)}ms at=${watch.maxAtMs} ticks=${tick - previousTick}`);
   }
 
   console.log('\nworker transport, page side');

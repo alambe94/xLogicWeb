@@ -1,0 +1,5 @@
+# Source-reading self-tests use LF across platforms.
+*.ts text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf

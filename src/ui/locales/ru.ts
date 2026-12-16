@@ -64,7 +64,7 @@ export const ru: Messages = {
   'home.changeConnection': 'Изменить подключение',
   'home.openBoardAddress': 'Открыть адрес платы',
   'home.boardAddress': 'Адрес платы',
-  'home.invalidAddress': 'Введите локальный IPv4, короткое имя или имя в .local или .dhcp.ti.com. Порт необязателен.',
+  'home.invalidAddress': 'Введите локальный IPv4, короткое имя, имя в .local или в настроенной зоне DNS. Порт необязателен.',
   'home.resolveAddress': 'Укажите локальный IPv4 или используйте локальное приложение для разрешения имени.',
   'home.network': 'Сеть',
   'home.nameConnect': 'Подключитесь к плате для просмотра сетевых настроек.',
