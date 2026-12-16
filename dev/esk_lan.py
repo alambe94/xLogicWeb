@@ -12,10 +12,23 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 from urllib.parse import urlsplit
+from esk_local_board import locator
+import re
+import socket
 
 SAMPLES = 65536
 RATE = 333333333
 CAPTURE = "/api/esk/capture"
+
+
+def board_locator(value):
+    match = re.fullmatch(r"tcp://([a-zA-Z0-9.-]+):([0-9]{1,5})", value)
+    if not match:
+        raise argparse.ArgumentTypeError("Expected tcp://board:port")
+    try:
+        return locator(match[1], int(match[2]))
+    except (ValueError, socket.gaierror) as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def capture(args):
@@ -84,7 +97,7 @@ def main():
     parser.add_argument("--port", type=int, default=8768)
     parser.add_argument("--dist", type=Path, required=True)
     parser.add_argument("--xsdk", type=Path, required=True)
-    parser.add_argument("--locator", required=True, help="fixed tcp:// address of the board")
+    parser.add_argument("--locator", required=True, type=board_locator, help="tcp://board:port using a LAN IPv4, .local or DHCP board name")
     parser.add_argument("--device-id", required=True, help="expected 32-digit device identity")
     parser.add_argument("--board", required=True, help="canonical xSDK hardware lease name")
     parser.add_argument("--scratch", type=Path, help="directory for the temporary raw capture")

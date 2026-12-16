@@ -527,6 +527,9 @@ class Recordings:
         return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
     def request(self, body):
+        if body.get("op") == "resolve_board":
+            from esk_discovery import resolve_board
+            return resolve_board(body.get("host"), body.get("port"))
         if body.get("op") == "discover":
             from esk_discovery import discover
             boards = discover()

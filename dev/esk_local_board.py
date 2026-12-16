@@ -1,18 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Board-specific LAN operations for the packaged loopback viewer."""
 from contextlib import contextmanager
-from ipaddress import IPv4Address, IPv4Network
 from inspect import signature
 import re
-import socket
 from threading import Lock
 import time
 from uuid import uuid4
+from esk_discovery import resolve_board
 from esk_local_outputs import LocalOutputs, output_routes
 from esk_local_uart import LocalUart, uart_limits
 
 
-NETWORKS = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")))
 RATES = (333333333, 166666666, 83333333, 41666666)
 HIGH_RATE = 500000000
 PRETRIGGER_PERCENTS = (25, 50, 75)
@@ -25,17 +23,7 @@ OWNERS = ("Unknown", "Unclaimed", "Busy (pending)", "Busy (claimed)", "Retiring"
 
 
 def locator(host, port):
-    if not isinstance(host, str) or type(port) is not int or not 1 <= port <= 65535:
-        raise ValueError("Enter a board address and port")
-    if re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local", host, re.I):
-        addresses = {row[4][0] for row in socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)}
-        if len(addresses) != 1:
-            raise ValueError("The board name must resolve to one LAN address")
-        host = addresses.pop()
-    ip = IPv4Address(host)
-    if not any(ip in network for network in NETWORKS):
-        raise ValueError("Choose a board on the lab LAN")
-    return f"tcp://{ip}:{port}"
+    return f"tcp://{resolve_board(host, port)}:{port}"
 
 
 def capabilities(catalog):
