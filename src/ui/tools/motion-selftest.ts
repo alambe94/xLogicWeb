@@ -76,8 +76,8 @@ const rules = flatRules(code);
 const MOTION_CONSUMERS: readonly string[] = [
   '.tooltip',
   '.tooltip.open',
-  '#toolbar button.toolbar-item',
-  '.pill, .mini, .primary, .danger, .seg',
+  '#bridge-toolbar button.toolbar-item, #toolbar button.toolbar-item',
+  '.esk-record-controls input::file-selector-button, .pill, .mini, .primary, .danger, .seg',
   '.chip',
   '.ch-settings',
   ':is(html[data-theme="dark"], html[data-theme="light"]) .ch-card',
@@ -125,8 +125,8 @@ const ENTRY_RULES: readonly string[] = [
 ];
 
 const BUTTON_CONSUMERS: readonly string[] = [
-  '#toolbar button.toolbar-item',
-  '.pill, .mini, .primary, .danger, .seg',
+  '#bridge-toolbar button.toolbar-item, #toolbar button.toolbar-item',
+  '.esk-record-controls input::file-selector-button, .pill, .mini, .primary, .danger, .seg',
   '.chip',
   '.ch-settings',
   '.channel-name-reset',

@@ -3,8 +3,13 @@ import { EskControlRejection, requireField } from './eskUsbSession.js';
 
 const decoder = new TextDecoder();
 const label = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
-// DNS zones where a DHCP server registers the board's host name. Add the lab's zone to reach boards by name there.
-const DHCP_ZONES = ['dhcp.ti.com'];
+// Only the local launcher supplies zones, after validating its configuration.
+function configuredZone(zone: string): boolean {
+  if (!zone || typeof document === 'undefined') return false;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="esk-native-recorder"][data-dhcp-zones]');
+  return meta?.dataset?.dhcpZones?.split(',').includes(zone) ?? false;
+}
+
 export function validBoardName(value: string): boolean {
   return value.length <= 33 && label.test(value);
 }
@@ -20,10 +25,10 @@ export function privateBoardIPv4(host: string): boolean {
 export function boardHost(host: string): boolean {
   if (privateBoardIPv4(host)) return true;
   const [name, ...rest] = host.split('.');
-  if (name.length > 63 || !label.test(name)) return false;
+  if (host.length > 253 || name.length > 63 || !label.test(name)) return false;
   if (!rest.length) return !/^(?:[0-9]+|0x[0-9a-f]*)$/.test(name) && name !== 'localhost';
   const zone = rest.join('.');
-  return zone === 'local' || DHCP_ZONES.includes(zone);
+  return zone === 'local' || configuredZone(zone);
 }
 
 export function boardAddress(value: string): string | undefined {

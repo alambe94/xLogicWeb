@@ -68,7 +68,7 @@ export const en = {
   'home.changeConnection': 'Change connection',
   'home.openBoardAddress': 'Open board address',
   'home.boardAddress': 'Board address',
-  'home.invalidAddress': 'Enter a LAN IPv4 address, a short name or a name ending in .local or .dhcp.ti.com, with an optional port.',
+  'home.invalidAddress': 'Enter a LAN IPv4 address, short name, .local name or name in a configured DNS zone, with an optional port.',
   'home.resolveAddress': 'Use a LAN IPv4 address here or the local viewer to resolve a board name.',
   'home.network': 'Network',
   'home.nameConnect': 'Connect to the board to view network settings.',

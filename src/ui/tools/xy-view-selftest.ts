@@ -1056,7 +1056,8 @@ function sectionOf(analysis: XyAnalysis | null, over: Partial<XySectionView> = {
     `branch=${branch(frame)}, noTick=${branch(noTick)}`);
 
   const drawStart = app.indexOf('  private draw(force = true): void {');
-  const drawHead = drawStart < 0 ? '' : app.slice(drawStart, drawStart + 320);
+  const drawEnd = app.indexOf('if (this.repeatWaveHolding', drawStart);
+  const drawHead = drawStart < 0 || drawEnd < drawStart ? '' : app.slice(drawStart, drawEnd);
   check('a stopped XY view is drawn event-driven through the ordinary frame path',
     drawHead.includes("if (this.viewMode === 'xy') {") &&
       drawHead.includes('this.drawXyView();') &&

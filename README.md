@@ -13,7 +13,7 @@ Keep Ethernet connected. The viewer applies the new name, verifies the advertise
 name, and saves the setting in the board EEPROM. If another board already uses
 the name, the result includes the suffix the board selected for this LAN.
 Open the displayed address on the same LAN, for example
-`http://lab-bench.local:5555/`. A `.local` name resolves only on the board's own subnet. Firmware 0.59.2 and later also sends the name in its DHCP request, so a DHCP server that registers client names in DNS (TI's registers `lab-bench.dhcp.ti.com`) makes the plain name reachable across subnets.
+`http://lab-bench.local:5555/`. A `.local` name resolves only on the board's own subnet. Firmware 0.59.2 and later also sends the name in its DHCP request, so a DHCP server that registers client names in DNS makes the plain name reachable across subnets.
 The name takes effect immediately. **Restart board** is a separate action for
 an idle board. Any connected client on a trusted lab LAN can request either operation.
 **Rename on this laptop** in the Windows chooser changes the local display name.
@@ -173,8 +173,18 @@ disconnected. In the Windows launcher, expand **Connect via Ethernet** to scan
 the local LAN. Select the advertised board or choose **Rename on this laptop**
 to remember a name such as `lab-bench` with that recorder folder. The nickname
 follows the board's identity across DHCP changes. **Find boards** scans again.
-Enter a private or link-local IPv4 address, a single label such as lab-bench-alsaad,
-a .local name or one label under dhcp.ti.com. The port defaults to 5555.
+Enter a private or link-local IPv4 address, a single label such as lab-bench,
+a `.local` name or one label under an explicitly allowed DNS zone. The port defaults to 5555.
+No DNS zones are enabled by default. To use a fully qualified name such as
+`scope.lab.example`, set the allowed suffixes before starting the helper.
+For example, in PowerShell, replace the example zones with your own.
+
+```powershell
+$env:XESK_DHCP_ZONES = 'lab.example,devices.example'
+& '.\Start xEskWeb.cmd'
+```
+
+Use comma-separated DNS suffixes without wildcards or leading dots.
 The packaged helper requires exactly one distinct LAN IPv4 answer and uses
 that numeric address for the connection. In a
 Windows package with the LAN adapter, **Connect on this laptop** keeps the app

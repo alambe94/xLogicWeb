@@ -60,9 +60,10 @@ const toolbar = toolbarStart >= 0 && toolbarEnd > toolbarStart
 const connectIndex = toolbar.indexOf('id="btn-connect"');
 const transportIndex = toolbar.indexOf('id="transport"');
 const connectCount = toolbar.match(/\bid="btn-connect"/g)?.length ?? 0;
-const firstCommand = /^<div id="toolbar">\s*<button\b[^>]*\bid="btn-connect"[^>]*>/.test(toolbar);
+const firstCommand = [...toolbar.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].slice(0, 3)
+  .map(m => m[1]).join(',') === 'btn-esk-home,btn-bridge-panel,btn-connect';
 check(
-  'device connection is the sole first toolbar command',
+  'one device connection command follows Home and Bridge before transport',
   toolbar.length > 0 && connectCount === 1 && connectIndex >= 0 &&
     transportIndex > connectIndex && firstCommand,
   `toolbar=${toolbar.length}, connectCount=${connectCount}, connect@${connectIndex}, transport@${transportIndex}, first=${firstCommand}`,
@@ -123,7 +124,10 @@ const primaryBody = primaryStart >= 0 && primaryEnd > primaryStart
 const primaryRoutes = primaryBody.includes('if (this.stopping) {') &&
   primaryBody.includes('this.cancelPendingTriggerRestart();') &&
   primaryBody.includes('if (this.running || this.repeatTimer.pending) void this.stopCapture();') &&
-  primaryBody.includes('else void this.startCapture();') &&
+  primaryBody.includes('else if (this.device) void this.startCapture();') &&
+  primaryBody.includes("else if (eskLanMode()) void this.openEskCapture('ethernet');") &&
+  primaryBody.includes("else if (navigator.usb) void this.openEskCapture('usb');") &&
+  primaryBody.includes('this.eskArmed.abort();') &&
   !primaryBody.includes('loadDemo');
 const clickDispatch = app.includes(
   "this.el.transport.addEventListener('click', () => this.primaryAction())");
@@ -156,8 +160,8 @@ check(
 const transportStateNeedles = [
   ": showStop ? t('toolbar.stop') : t('toolbar.start')",
   ": showStop ? t('toolbar.shortStop') : t('toolbar.shortStart')",
-  'btn.disabled = (this.stopping && !this.triggerRestartPending) ||\n      (this.device === null && !showStop);',
-  ": this.device ? t('toolbar.startTitle') : t('toolbar.connectHint')",
+  'btn.disabled = !!this.eskArmed?.signal.aborted || (this.stopping && !this.triggerRestartPending) ||\n      (this.device === null && !showStop && (!eskTransport || this.eskCapturePending));',
+  ": this.device ? t('toolbar.startTitle') : t(eskTransport ?? 'toolbar.noWebusb')",
 ];
 const missingTransportState = transportStateNeedles.filter((needle) => !app.includes(needle));
 const transportWebusbGated = /btn\.disabled[^;]*webusbAvailable/.test(app);
@@ -165,7 +169,7 @@ const demoActionAbsent = ['loadDemo', 'demoBusy', 'createProtocolDemoCapture',
   "t('toolbar.demo'", "t('toolbar.shortDemo'"]
   .filter((needle) => app.includes(needle));
 check(
-  'the transport disables while disconnected and the demo action is retired',
+  'transport handles pending, unavailable and stopping states and retires the demo action',
   missingTransportState.length === 0 && !transportWebusbGated && demoActionAbsent.length === 0,
   `missing=${JSON.stringify(missingTransportState)}, webusbGated=${transportWebusbGated}, ` +
     `demo=${JSON.stringify(demoActionAbsent)}`,
@@ -404,7 +408,7 @@ check(
 );
 
 const stalePredicate = runDecodeBody.includes(
-  'const stale = (): boolean => this.captureStore !== store || !this.analyzers.includes(a);');
+  'const stale = (): boolean => (this.filteredView ?? this.captureStore) !== store || !this.analyzers.includes(a);');
 const staleGuardCount = runDecodeBody.match(/if \(stale\(\)\) return;/g)?.length ?? 0;
 const resultPublishedAfterGuard = staleGuardCount === 2 &&
   runDecodeBody.indexOf('if (stale()) return;') < runDecodeBody.indexOf('a.result = result;') &&
@@ -1137,7 +1141,7 @@ const dynamicNames = [
   "this.el.language.setAttribute('aria-label', t('toolbar.languageTitle'))",
 ];
 const missingDynamicNames = dynamicNames.filter((needle) => !app.includes(needle));
-const dynamicTransportName = app.includes("btn.setAttribute('aria-label', this.stopping ? t('toolbar.stopping')") &&
+const dynamicTransportName = app.includes("btn.setAttribute('aria-label', this.eskArmed ? t('unsaved.cancel') : this.stopping ? t('toolbar.stopping')") &&
   app.includes(": showStop ? t('toolbar.stop') : t('toolbar.start'));");
 const retiredVisibleLabelTargets = [
   'connectTitle', 'connectDescription', 'transportTitle',
@@ -1145,7 +1149,7 @@ const retiredVisibleLabelTargets = [
 ].filter((needle) => app.includes(needle));
 const retiredTransportDescription = ['transportDescription', 'transport-description']
   .filter((needle) => app.includes(needle) || toolbar.includes(needle));
-const preservedClasses = app.includes("btn.classList.toggle('primary', !showStop && this.device !== null)") &&
+const preservedClasses = app.includes("btn.classList.toggle('primary', !showStop && (!!this.device || !!eskTransport))") &&
   app.includes("btn.classList.toggle('danger', showStop)") && !app.includes('btn.className =');
 check(
   'renderToolbarState refreshes toolbar accessible names from state and t()',
@@ -1157,7 +1161,7 @@ check(
     `retiredDescription=${JSON.stringify(retiredTransportDescription)}, classes=${preservedClasses}`,
 );
 
-const dynamicTransportLabel = app.includes("label.textContent = this.stopping ? t('toolbar.shortStopping')") &&
+const dynamicTransportLabel = app.includes("label.textContent = this.eskArmed ? t('unsaved.cancel') : this.stopping ? t('toolbar.shortStopping')") &&
   app.includes(": showStop ? t('toolbar.shortStop') : t('toolbar.shortStart');");
 check(
   'the visual transport shorthand follows stopping, running, repeat-pending and connected states',
@@ -1171,15 +1175,18 @@ const toolbarSummaryAbsent = !toolbar.includes('toolbar-session') &&
 const titleLookupAbsent = !app.includes("'capture-title'") && !app.includes('this.el.title');
 const toolbarStateStart = app.indexOf('private renderToolbarState(): void {');
 const hintBarStart = app.indexOf('private renderInteractionBar(');
-const toolbarStateBody = toolbarStateStart >= 0 && hintBarStart > toolbarStateStart
-  ? app.slice(toolbarStateStart, hintBarStart)
+const toolbarStateEnd = app.indexOf('\n  }', toolbarStateStart);
+const toolbarStateBody = toolbarStateStart >= 0 && toolbarStateEnd > toolbarStateStart
+  ? app.slice(toolbarStateStart, toolbarStateEnd)
   : '';
 const hintBarEnd = hintBarStart >= 0
   ? app.indexOf('private renderErrorBanner(): void {', hintBarStart) : -1;
 const hintBarBody = hintBarStart >= 0 && hintBarEnd > hintBarStart
   ? app.slice(hintBarStart, hintBarEnd) : '';
 const toolbarStateDescribesCapture = toolbarStateBody.length === 0 ||
-  toolbarStateBody.includes('formatCaptureLabel') || toolbarStateBody.includes('captureLabel');
+  toolbarStateBody.includes('formatCaptureLabel') ||
+  // The current capture kind gates Discard visibility without rendering a summary.
+  toolbarStateBody.replace("(!this.recordingTimeline.current && this.captureLabel.kind !== 'esk')", '').includes('captureLabel');
 const hintBarMarkup = /<div id="interaction-bar"[^>]*aria-live="polite"[^>]*>/.test(html) &&
   html.includes('id="interaction-area"') &&
   html.includes('id="interaction-hints"') &&

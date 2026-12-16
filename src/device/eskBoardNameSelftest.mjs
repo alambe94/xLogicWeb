@@ -7,22 +7,24 @@ import { boardAddress, saveBoardName, validBoardName } from './eskBoardName.js';
 assert.equal(boardAddress('HTTP://Lab-Bench.local:5555/'), 'http://lab-bench.local:5555/');
 assert.equal(boardAddress('lab-bench.local'), 'http://lab-bench.local:5555/');
 assert.equal(boardAddress('192.168.1.8:8080'), 'http://192.168.1.8:8080/');
-assert.equal(boardAddress('lab-bench-alsaad'), 'http://lab-bench-alsaad:5555/');
-assert.equal(boardAddress('Lab-Bench-Alsaad:8080'), 'http://lab-bench-alsaad:8080/');
-assert.equal(boardAddress('lab-bench-alsaad.dhcp.ti.com'), 'http://lab-bench-alsaad.dhcp.ti.com:5555/');
-for (const s of ['a.', 'a..', 'a.dhcp.ti.com.', 'a'.repeat(64), 'localhost', '127.0.0.1', '8.8.8.8',
+assert.equal(boardAddress('lab-bench'), 'http://lab-bench:5555/');
+assert.equal(boardAddress('Lab-Bench:8080'), 'http://lab-bench:8080/');
+assert.equal(boardAddress('lab-bench.lab.example'), undefined);
+globalThis.document = {querySelector: selector => selector.includes('data-dhcp-zones')
+  ? {dataset: {dhcpZones: 'devices.example,lab.example'}} : null};
+assert.equal(boardAddress('lab-bench.lab.example'), 'http://lab-bench.lab.example:5555/');
+for (const s of ['a.', 'a..', 'a.lab.example.', 'a'.repeat(64), 'localhost', '127.0.0.1', '8.8.8.8',
   '172.15.0.1', '172.32.0.1', '123', '0x7f000001', '127.1', '0x', 'https://a.local', 'a.local@elsewhere', 'a.local:0', 'a.local:65536', 'a.b.local',
   'example.com', 'a.local/path', 'a.local?port=5555', '010.0.0.1', '1.2.3.999', 'a.local#x',
-  'lab-bench.evil.com', 'a.b.dhcp.ti.com', 'dhcp.ti.com.evil.com', '-a', 'a-', 'a_b', 'lab-bench-alsaad.dhcp.ti.com:0']) {
+  'lab-bench.evil.com', 'a.b.lab.example', 'lab.example.evil.com', '-a', 'a-', 'a_b', 'lab-bench.lab.example:0']) {
   assert.equal(boardAddress(s), undefined);
 }
 for (const host of ['a'.repeat(63), '10.0.0.2', '169.254.2.3', '172.16.0.1', '172.31.255.254']) {
   assert.equal(boardAddress(host), 'http://' + host + ':5555/');
 }
 globalThis.window = {parent: {}};
-globalThis.document = {querySelector: () => null};
-for (const [host, allowed] of [['lab-bench-alsaad', true], ['lab-bench-alsaad.dhcp.ti.com', true],
-  ['bench.local', true], ['10.1.2.3', true], ['a.b.dhcp.ti.com', false], ['example.com', false], ['8.8.8.8', false]]) {
+for (const [host, allowed] of [['lab-bench', true], ['lab-bench.lab.example', true],
+  ['bench.local', true], ['10.1.2.3', true], ['a.b.lab.example', false], ['example.com', false], ['8.8.8.8', false]]) {
   globalThis.location = new URL('http://' + host + ':5555/?esk=board');
   assert.equal(eskLanMode(), allowed ? 'board' : undefined);
   globalThis.location = new URL('https://viewer.example/#' + new URLSearchParams({eskBoard: location.origin}));

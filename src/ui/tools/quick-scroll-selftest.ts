@@ -898,11 +898,11 @@ const simulateLockClampedFling = (
 
   const lifecycle: readonly (readonly [string, string])[] = [
     ['capture start',
-      "private async startCapture(origin: CaptureStartOrigin = 'manual'): Promise<void> {\n    this.stopQuickScroll();"],
+      "private async startCapture(origin: CaptureStartOrigin = 'manual'): Promise<void> {\n    if (this.eskCapturePending) return;\n    this.stopQuickScroll();"],
     ['capture stop',
       "private async stopCapture(reason: CaptureStopReason = 'manual'): Promise<void> {\n    this.stopQuickScroll();"],
     ['file adoption',
-      'private adoptCapture(store: SampleStore, names: string[], label: CaptureLabel): void {\n    this.stopQuickScroll();'],
+      'this.setFilterIndicator();\n    this.stopQuickScroll();\n    this.repeatTimer.cancel();'],
     ['device teardown',
       'private async teardownDevice(device: Device | null): Promise<void> {\n    this.stopQuickScroll();'],
     ['the option disable',
@@ -911,7 +911,9 @@ const simulateLockClampedFling = (
     ['the overview press cancel', OVERVIEW_PRESS_CANCEL],
     ['the overview wheel cancel', OVERVIEW_WHEEL_CANCEL],
   ];
-  const lost = lifecycle.filter(([, needle]) => !app.includes(needle)).map(([name]) => name);
+  const adopt = app.slice(app.indexOf('private adoptCapture('), app.indexOf('this.storeRef.set(store);', app.indexOf('private adoptCapture(')));
+  const lost = lifecycle.filter(([name, needle]) =>
+    !(name === 'file adoption' ? adopt : app).includes(needle)).map(([name]) => name);
   const cancelSites = occurrences(app, 'this.stopQuickScroll();');
   check('every named interaction and lifecycle path cancels an active fling',
     missing.length === 0 && lost.length === 0 && cancelSites === 17,

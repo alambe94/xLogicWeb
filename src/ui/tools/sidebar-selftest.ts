@@ -435,7 +435,7 @@ const describe = (s: SidebarState): string =>
     !/(^|[^-])\bheight:/.test(tab) &&
     !/\[aria-selected="true"\]/.test(css);
   const themedPanel =
-    /:is\(html\[data-theme="dark"\], html\[data-theme="light"\]\) #side-panel \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    /:is\(html\[data-theme="dark"\], html\[data-theme="light"\]\) :is\(#side-panel, \.bridge-workspace\) \{([^}]*)\}/.exec(css)?.[1] ?? '';
   const groundToken = (body: string): string => /\bbackground:\s*(var\(--[a-z0-9-]+\));/.exec(body)?.[1] ?? '';
   const tabGround = groundToken(themedActive);
   const panelGround = groundToken(themedPanel);

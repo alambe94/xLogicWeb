@@ -1009,14 +1009,18 @@ function between(source: string, start: string, end: string): string {
   // marker and its sample coordinates stay valid, so it deliberately does not release
   // the pointer. Every actual capture replacement does.
   const displaySwap = between(appSource, 'private setDisplayStore(', 'private applyTriggerViewAnchor');
+  // A subsequent preview of the same recording preserves sample coordinates.
+  const preview = between(appSource, 'if (preview && previewShown) {', '} else {');
+  const previewSwap = preview.includes('this.waveStore = store;') && preview.includes('this.storeRef.set(store);');
   const setIndices = allSets.filter((index) =>
-    !displaySwap.includes(appSource.slice(index, index + 40)));
+    !displaySwap.includes(appSource.slice(index, index + 40)) &&
+    index !== appSource.indexOf('this.storeRef.set(store);', appSource.indexOf('if (preview && previewShown) {')));
   const guarded = setIndices.map((index) =>
     appSource.slice(Math.max(0, index - 120), index).includes('this.releaseMarkerPointer();'));
   const displaySwapIsUnguarded = displaySwap.includes('this.storeRef.set(store);') &&
     !displaySwap.includes('releaseMarkerPointer');
   check('every store replacement releases the marker pointer immediately before installation',
-    setIndices.length === 3 && guarded.every((g) => g) && displaySwapIsUnguarded,
+    previewSwap && setIndices.length === 3 && guarded.every((g) => g) && displaySwapIsUnguarded,
     `swaps=${setIndices.length}, guarded=${JSON.stringify(guarded)}, ` +
     `display=${displaySwapIsUnguarded}`);
 
@@ -1479,7 +1483,7 @@ function between(source: string, start: string, end: string): string {
     const calls = source.match(/this\.syncCursorPlacementLock\(\);/g) ?? [];
     const at = body.indexOf('this.syncCursorPlacementLock();');
     return calls.length === 1 && at > body.indexOf('this.renderOverview(force);') &&
-      at < body.indexOf('this.renderCorner();');
+      at < body.indexOf('this.renderCorner();', at);
   };
   const lockDrawn = lockWiredInDraw(appSource);
   const lockCallDropped = lockWiredInDraw(
