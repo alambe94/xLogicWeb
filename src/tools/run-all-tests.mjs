@@ -13,13 +13,16 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('../..', import.meta.url).pathname;
-const ESBUILD = join(ROOT, 'node_modules/.bin/esbuild');
-const TSC = join(ROOT, 'node_modules/.bin/tsc');
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const ESBUILD = process.platform === 'win32'
+  ? join(ROOT, 'node_modules/@esbuild/win32-' + process.arch + '/esbuild.exe')
+  : join(ROOT, 'node_modules/.bin/esbuild');
+const TSC = join(ROOT, 'node_modules/typescript/bin/tsc');
 
 const filterArg = process.argv.indexOf('--filter');
 const filter = filterArg >= 0 ? process.argv[filterArg + 1] ?? '' : '';
@@ -60,14 +63,13 @@ const entries = [
   'src/link/webUsbPortSelftest.ts',
   'src/ui/presentersSelftest.ts',
   'src/ui/interactionHintsSelftest.ts',
-  ...spawnSync('sh', ['-c', `ls ${ROOT}src/ui/tools/*-selftest.ts`], { encoding: 'utf8' })
-    .stdout.trim().split('\n')
-    .filter(Boolean)
-    .map((p) => p.slice(ROOT.length)),
+  ...readdirSync(join(ROOT, 'src/ui/tools')).filter(p => p.endsWith('-selftest.ts')).sort()
+    .map(p => 'src/ui/tools/' + p),
 ];
 
 function run(label, command, args) {
   const result = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8' });
+  if (result.error) throw result.error;
   const out = `${result.stdout ?? ''}${result.stderr ?? ''}`;
   return { label, pass: result.status === 0, out };
 }
@@ -83,7 +85,7 @@ const failures = [];
 let passed = 0;
 
 try {
-  const typecheck = run('type-check', TSC, ['--noEmit']);
+  const typecheck = run('type-check', process.execPath, [TSC, '--noEmit']);
   if (typecheck.pass) {
     passed++;
     console.log('PASS  type-check');
@@ -109,7 +111,7 @@ try {
     } else {
       failures.push({ label: entry, out: result.out });
       console.log(`FAIL  ${entry}`);
-      const failLines = result.out.split('\n').filter((line) => line.startsWith('FAIL'));
+      const failLines = result.out.split('\n').filter((line) => line.trimStart().startsWith('FAIL'));
       console.log((failLines.length ? failLines.join('\n') : summary) || '(no output)');
     }
   }
