@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { boardHost } from './eskBoardName.js';
 import { ESK_FINITE_RATES, ESK_PACKED_RATE, ESK_RATE, ESK_SAMPLES } from './eskCapture.js';
 import { EskControlRejection } from './eskUsbSession.js';
 import { localBoard, localCapture, localRequest } from './eskLocalBoard.js';
@@ -47,7 +48,7 @@ function launchingBoard(): string | undefined {
   if (!value) return;
   try {
     const board = new URL(value);
-    if (board.origin === value && board.protocol === 'http:' && /^\d+\.\d+\.\d+\.\d+$/.test(board.hostname)) return value;
+    if (board.origin === value && board.protocol === 'http:' && board.port !== '0' && boardHost(board.hostname)) return value;
   } catch { /* Unrelated URL fragments do not select a board. */ }
 }
 export function fromBoard(): boolean { return launchingBoard() !== undefined || localBoard() !== undefined; }

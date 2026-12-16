@@ -83,6 +83,26 @@ class LocalBoardTests(unittest.TestCase):
             with self.subTest(host=host, port=port), self.assertRaises(ValueError):
                 locator(host, port)
 
+    def test_unlisted_and_ambiguous_names_never_reach_dns(self):
+        with patch("socket.getaddrinfo") as lookup:
+            for host in ("a.", "b..", "a.local.", "a.dhcp.ti.com.", "lab.example.org", "a.b.dhcp.ti.com",
+                         "lab.dhcp.ti.com.example", "a" * 64, "-board", "board-", "localhost", "123", "0x7f000001",
+                         "lab\u0131", "board\n", "127.1", "010.0.0.1", "8.8.8.8"):
+                with self.subTest(host=host), self.assertRaises(ValueError):
+                    locator(host, 5555)
+            lookup.assert_not_called()
+
+    def test_navigation_and_capture_pin_the_same_private_address(self):
+        from esk_lan import board_locator
+        address = (None, None, None, None, ("10.1.2.3", 5555))
+        with patch("socket.getaddrinfo", return_value=[address, address]):
+            body = dict(op="lan_resolve", host="LAB.dhcp.ti.com", port=5555)
+            self.assertEqual(LocalBoards().request(body), "10.1.2.3")
+            self.assertEqual(board_locator("tcp://LAB.dhcp.ti.com:5555"), "tcp://10.1.2.3:5555")
+        with patch("socket.getaddrinfo", return_value=[address, (None, None, None, None, ("8.8.8.8", 5555))]):
+            with self.assertRaises(ValueError):
+                LocalBoards().request(body)
+
     def test_dhcp_registered_dns_names_resolve_to_one_private_address(self):
         for host in ("lab-bench", "lab-bench.dhcp.ti.com"):
             with self.subTest(host=host), patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("172.24.132.233", 5555))]):

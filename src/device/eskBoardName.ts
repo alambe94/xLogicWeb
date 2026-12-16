@@ -9,16 +9,28 @@ export function validBoardName(value: string): boolean {
   return value.length <= 33 && label.test(value);
 }
 
+export function privateBoardIPv4(host: string): boolean {
+  if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(host) ||
+      !host.split('.').every(n => String(Number(n)) === n && Number(n) <= 255)) return false;
+  const [a,b] = host.split('.').map(Number);
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+}
+
+// Reject legacy numeric URL forms before the browser can reinterpret them as IPv4.
+export function boardHost(host: string): boolean {
+  if (privateBoardIPv4(host)) return true;
+  const [name, ...rest] = host.split('.');
+  if (name.length > 63 || !label.test(name)) return false;
+  if (!rest.length) return !/^(?:[0-9]+|0x[0-9a-f]*)$/.test(name) && name !== 'localhost';
+  const zone = rest.join('.');
+  return zone === 'local' || DHCP_ZONES.includes(zone);
+}
+
 export function boardAddress(value: string): string | undefined {
   const parts = /^(?:http:\/\/)?([a-z0-9.-]+)(?::([0-9]{1,5}))?\/?$/i.exec(value.trim());
   if (!parts) return;
   const host = parts[1].toLowerCase(), port = Number(parts[2] ?? 5555);
-  const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split('.').every(n => String(Number(n)) === n && Number(n) <= 255);
-  const local = host.endsWith('.local') && host.slice(0,-6).length <= 63 && label.test(host.slice(0,-6));
-  // A DNS name the board's DHCP request registered: one label, or one label under a DHCP zone.
-  const dnsLabel = host.split('.')[0], dnsZone = host.slice(dnsLabel.length + 1);
-  const dns = !ipv4 && !local && label.test(dnsLabel) && dnsLabel.length <= 63 && (dnsZone === '' || DHCP_ZONES.includes(dnsZone));
-  if ((ipv4 || local || dns) && port >= 1 && port <= 65535) return 'http://' + host + ':' + port + '/';
+  if (boardHost(host) && port >= 1 && port <= 65535) return 'http://' + host + ':' + port + '/';
 }
 
 export interface NetworkManagement {

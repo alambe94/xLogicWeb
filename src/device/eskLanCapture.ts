@@ -1,3 +1,4 @@
+import { boardHost } from './eskBoardName.js';
 import { ESK_SAMPLES } from './eskCapture.js';
 
 import { capturePairedBoard, fromBoard } from './eskPairedBoard.js';
@@ -5,7 +6,7 @@ import { capturePairedBoard, fromBoard } from './eskPairedBoard.js';
 export function eskLanMode(): 'board' | 'paired' | 'bridge' | undefined {
   if (fromBoard()) return 'paired';
   if (new URL(location.href).searchParams.get('esk') === 'board' &&
-      location.protocol === 'http:' && /^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) return 'board';
+      location.protocol === 'http:' && location.port !== '0' && boardHost(location.hostname)) return 'board';
   if (document.querySelector('meta[name="esk-lan-capture"][content="finite"]')) return 'bridge';
   return undefined;
 }

@@ -301,7 +301,7 @@ const line = {baudRate:115200,dataBits:8,stopBits:1,parity:'none'};
 for (const local of [false,true]) {
   let n = 1, retired = false;
   const parts = [], opened = [], expected = Uint8Array.from({length:241},(_,i) => i);
-  globalThis.location = new URL(local ? 'http://127.0.0.1:42000/#eskLocal='+'b'.repeat(32) : 'https://example.org/#eskBoard=http%3A%2F%2F192.0.2.1%3A5555');
+  globalThis.location = new URL(local ? 'http://127.0.0.1:42000/#eskLocal='+'b'.repeat(32) : 'https://example.org/#eskBoard=http%3A%2F%2Flab-bench%3A5555');
   globalThis.document = {querySelector:() => true};
   const handle = (msg,close) => {
     assert.equal(msg.id,++n);
@@ -311,7 +311,7 @@ for (const local of [false,true]) {
     return {id:n,status:0,data:[0xaa,0x55]};
   };
   globalThis.window = {parent:{postMessage(msg,origin,[port]) {
-    assert.equal(origin,'http://192.0.2.1:5555'); assert.equal(msg.type,'xesk.uart.v1'); opened.push(msg);
+    assert.equal(origin,'http://lab-bench:5555'); assert.equal(msg.type,'xesk.uart.v1'); opened.push(msg);
     port.onmessage = ({data}) => { port.postMessage(handle(data,data.close)); if(data.close)port.close(); };
     port.postMessage({ready:true});
   }}};
@@ -357,9 +357,9 @@ for (const local of [false, true]) {
         data: local ? [] : new Uint8Array()};
     };
     globalThis.location = new URL(local ? 'http://127.0.0.1:42000/#eskLocal='+'b'.repeat(32) :
-      'https://example.org/#eskBoard=http%3A%2F%2F192.0.2.1%3A5555');
+      'https://example.org/#eskBoard=http%3A%2F%2Flab-bench%3A5555');
     globalThis.window = {parent: {postMessage(msg, origin, [port]) {
-      assert.equal(origin, 'http://192.0.2.1:5555');
+      assert.equal(origin, 'http://lab-bench:5555');
       assert.equal(msg.type, 'xesk.outputs.v1');
       opened.push(msg);
       port.onmessage = ({data}) => {
@@ -401,7 +401,7 @@ console.log('Paired and localhost Ethernet PWM/1 grant, heartbeat, release, busy
 const {transferBoardSpi} = await import('./eskPairedBoard.js');
 for (const local of [false, true]) {
   globalThis.location = new URL(local ? 'http://127.0.0.1:42000/#eskLocal='+'b'.repeat(32) :
-    'https://example.org/#eskBoard=http%3A%2F%2F192.0.2.1%3A5555');
+    'https://example.org/#eskBoard=http%3A%2F%2Flab-bench%3A5555');
   const maximum = local ? 1020 : 116;
   const target = {...board, spiLimits: {transfer: maximum}};
   const tx = Uint8Array.from({length: maximum}, (_, i) => i);
@@ -415,7 +415,7 @@ for (const local of [false, true]) {
   }
   globalThis.window = {parent: {postMessage(msg, origin, [port]) {
     assert.equal(msg.type, 'xesk.spi.v1');
-    assert.equal(origin, 'http://192.0.2.1:5555');
+    assert.equal(origin, 'http://lab-bench:5555');
     port.postMessage({data: transfer(msg)});
     port.close();
   }}};

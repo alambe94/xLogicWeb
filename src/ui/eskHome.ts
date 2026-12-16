@@ -10,8 +10,8 @@ import { aboutView } from './about.js';
 import { initFirmwareCheck } from './eskFirmwareCheck.js';
 import { initBoardName } from './eskBoardName.js';
 import { initEskRestart } from './eskRestart.js';
-import { boardAddress } from '../device/eskBoardName.js';
-import { localBoard, localEthernetAvailable, selectLocalBoard } from '../device/eskLocalBoard.js';
+import { boardAddress, privateBoardIPv4 } from '../device/eskBoardName.js';
+import { localBoard, localEthernetAvailable, localRequest, selectLocalBoard } from '../device/eskLocalBoard.js';
 import { applyUpdate, getUpdateState, onUpdateStateChange } from './pwaUpdate.js';
 import { nativeRecorderAvailable, nativeRequest } from './nativeArchive.js';
 
@@ -157,10 +157,25 @@ export function initEskHome(): void {
       address.reportValidity();
       return;
     }
-    if (!localAvailable || event.submitter === directConnect) { location.assign(url); return; }
     if (localConnect.disabled) return;
     localConnect.disabled = directConnect.disabled = true;
-    try { await selectLocalBoard(new URL(url), discovered); }
+    try {
+      const target = new URL(url);
+      if (localAvailable && event.submitter !== directConnect) {
+        await selectLocalBoard(target, discovered);
+        return;
+      }
+      // Browsers cannot inspect DNS answers. Navigate only to a validated, pinned LAN IPv4.
+      if (!privateBoardIPv4(target.hostname)) {
+        if (!localAvailable) throw new Error(t('home.resolveAddress'));
+        const ip = await (await localRequest('lan_resolve', {
+          host: target.hostname, port: Number(target.port || 80),
+        })).json();
+        if (typeof ip !== 'string' || !privateBoardIPv4(ip)) throw new Error(t('home.invalidAddress'));
+        target.hostname = ip;
+      }
+      location.assign(target.href);
+    }
     catch (error) { connection.textContent = error instanceof Error ? error.message : String(error); }
     finally { localConnect.disabled = directConnect.disabled = false; }
   };

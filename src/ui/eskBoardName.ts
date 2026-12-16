@@ -38,7 +38,7 @@ export function initBoardName() {
         });
       if (target !== active) return;
       name.value = result.name;
-      status.textContent = result.advertised ? t('home.savedName', {name: result.advertised}) : '';
+      status.textContent = result.advertised ? t('home.savedName', {name: result.advertised, configured: result.name}) : '';
       name.disabled = save.disabled = false;
     } catch (err) {
       if (target !== active) return;
