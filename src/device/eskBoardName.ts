@@ -3,6 +3,8 @@ import { EskControlRejection, requireField } from './eskUsbSession.js';
 
 const decoder = new TextDecoder();
 const label = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+// DNS zones where a DHCP server registers the board's host name. Add the lab's zone to reach boards by name there.
+const DHCP_ZONES = ['dhcp.ti.com'];
 export function validBoardName(value: string): boolean {
   return value.length <= 33 && label.test(value);
 }
@@ -13,7 +15,10 @@ export function boardAddress(value: string): string | undefined {
   const host = parts[1].toLowerCase(), port = Number(parts[2] ?? 5555);
   const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split('.').every(n => String(Number(n)) === n && Number(n) <= 255);
   const local = host.endsWith('.local') && host.slice(0,-6).length <= 63 && label.test(host.slice(0,-6));
-  if ((ipv4 || local) && port >= 1 && port <= 65535) return 'http://' + host + ':' + port + '/';
+  // A DNS name the board's DHCP request registered: one label, or one label under a DHCP zone.
+  const dnsLabel = host.split('.')[0], dnsZone = host.slice(dnsLabel.length + 1);
+  const dns = !ipv4 && !local && label.test(dnsLabel) && dnsLabel.length <= 63 && (dnsZone === '' || DHCP_ZONES.includes(dnsZone));
+  if ((ipv4 || local || dns) && port >= 1 && port <= 65535) return 'http://' + host + ':' + port + '/';
 }
 
 export interface NetworkManagement {

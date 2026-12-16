@@ -83,6 +83,18 @@ class LocalBoardTests(unittest.TestCase):
             with self.subTest(host=host, port=port), self.assertRaises(ValueError):
                 locator(host, port)
 
+    def test_dhcp_registered_dns_names_resolve_to_one_private_address(self):
+        for host in ("lab-bench", "lab-bench.dhcp.ti.com"):
+            with self.subTest(host=host), patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("172.24.132.233", 5555))]):
+                self.assertEqual(locator(host, 5555), "tcp://172.24.132.233:5555")
+        for host in ("lab-bench", "lab-bench.dhcp.ti.com"):
+            with self.subTest(host=host, case="public"), patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("8.8.8.8", 5555))]):
+                with self.assertRaisesRegex(ValueError, "lab LAN"):
+                    locator(host, 5555)
+        with patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("10.0.0.1", 5555)), (None, None, None, None, ("10.0.0.2", 5555))]):
+            with self.assertRaisesRegex(ValueError, "one LAN address"):
+                locator("lab-bench", 5555)
+
     def test_capture_aligns_trims_and_retires(self):
         boards = LocalBoards()
         sdk = MagicMock()

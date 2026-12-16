@@ -5,8 +5,12 @@ import { boardAddress, saveBoardName, validBoardName } from './eskBoardName.js';
 assert.equal(boardAddress('HTTP://Lab-Bench.local:5555/'), 'http://lab-bench.local:5555/');
 assert.equal(boardAddress('lab-bench.local'), 'http://lab-bench.local:5555/');
 assert.equal(boardAddress('192.0.2.8:8080'), 'http://192.0.2.8:8080/');
+assert.equal(boardAddress('lab-bench-alsaad'), 'http://lab-bench-alsaad:5555/');
+assert.equal(boardAddress('Lab-Bench-Alsaad:8080'), 'http://lab-bench-alsaad:8080/');
+assert.equal(boardAddress('lab-bench-alsaad.dhcp.ti.com'), 'http://lab-bench-alsaad.dhcp.ti.com:5555/');
 for (const s of ['https://a.local', 'a.local@elsewhere', 'a.local:0', 'a.local:65536', 'a.b.local',
-  'example.com', 'a.local/path', 'a.local?port=5555', '010.0.0.1', '1.2.3.999', 'a.local#x']) {
+  'example.com', 'a.local/path', 'a.local?port=5555', '010.0.0.1', '1.2.3.999', 'a.local#x',
+  'lab-bench.evil.com', 'a.b.dhcp.ti.com', 'dhcp.ti.com.evil.com', '-a', 'a-', 'a_b', 'lab-bench-alsaad.dhcp.ti.com:0']) {
   assert.equal(boardAddress(s), undefined);
 }
 assert.ok(validBoardName('a'.repeat(33)));

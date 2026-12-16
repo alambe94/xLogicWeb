@@ -27,7 +27,8 @@ OWNERS = ("Unknown", "Unclaimed", "Busy (pending)", "Busy (claimed)", "Retiring"
 def locator(host, port):
     if not isinstance(host, str) or type(port) is not int or not 1 <= port <= 65535:
         raise ValueError("Enter a board address and port")
-    if re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local", host, re.I):
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    if re.fullmatch(label + r"\.local", host, re.I) or re.fullmatch(label + r"(?:\.dhcp\.ti\.com)?", host, re.I):
         addresses = {row[4][0] for row in socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)}
         if len(addresses) != 1:
             raise ValueError("The board name must resolve to one LAN address")
