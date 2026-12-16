@@ -167,8 +167,8 @@ export function initEskHome(): void {
       }
       // Browsers cannot inspect DNS answers. Navigate only to a validated, pinned LAN IPv4.
       if (!privateBoardIPv4(target.hostname)) {
-        if (!localAvailable) throw new Error(t('home.resolveAddress'));
-        const ip = await (await localRequest('lan_resolve', {
+        if (!nativeHome) throw new Error(t('home.resolveAddress'));
+        const ip = await (await localRequest('resolve_board', {
           host: target.hostname, port: Number(target.port || 80),
         })).json();
         if (typeof ip !== 'string' || !privateBoardIPv4(ip)) throw new Error(t('home.invalidAddress'));

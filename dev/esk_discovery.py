@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Browse resident ESK services using bounded, per-interface legacy-unicast mDNS."""
 import contextlib
+from ipaddress import IPv4Address, IPv4Network
 import re
 import secrets
 import select
@@ -9,6 +10,36 @@ import struct
 import time
 
 SERVICE = (b"_xlogic", b"_tcp", b"local")
+
+
+NETWORKS = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")))
+DHCP_ZONES = ("dhcp.ti.com",)
+LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
+
+
+def board_name(host):
+    if not host.isascii():
+        return False
+    name, dot, zone = host.lower().partition(".")
+    if not LABEL.fullmatch(name):
+        return False
+    if dot:
+        return zone == "local" or zone in DHCP_ZONES
+    return name != "localhost" and not re.fullmatch(r"(?:[0-9]+|0x[0-9a-f]*)", name)
+
+
+def resolve_board(host, port):
+    if not isinstance(host, str) or type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError("Enter a board address and port")
+    if board_name(host):
+        addresses = {row[4][0] for row in socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)}
+        if len(addresses) != 1:
+            raise ValueError("The board name must resolve to one LAN address")
+        host = addresses.pop()
+    ip = IPv4Address(host)
+    if not any(ip in network for network in NETWORKS):
+        raise ValueError("Choose a board on the lab LAN")
+    return str(ip)
 
 
 def read_name(packet, pos):

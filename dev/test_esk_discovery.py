@@ -10,6 +10,19 @@ from esk_native import Recordings
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_public_package_resolves_without_optional_lan_adapter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Recordings(Path(tmp), None, None, None)
+            for host in ("lab-bench-alsaad", "LAB.dhcp.ti.com", "lab.local"):
+                body = dict(op="resolve_board", host=host, port=5555)
+                answer = (None, None, None, None, ("10.1.2.3", 5555))
+                public = (None, None, None, None, ("8.8.8.8", 5555))
+                with patch("socket.getaddrinfo", return_value=[answer, answer]):
+                    self.assertEqual(store.request(body), "10.1.2.3")
+                for answers in ([public], [answer, public], []):
+                    with patch("socket.getaddrinfo", return_value=answers), self.assertRaises(ValueError):
+                        store.request(body)
+
     def test_compressed_ptr_and_unrelated_transaction(self):
         name = b"".join(bytes([len(label)]) + label for label in SERVICE) + b"\0"
         pointer = b"\xc0\x0c"

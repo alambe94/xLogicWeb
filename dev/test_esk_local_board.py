@@ -96,12 +96,11 @@ class LocalBoardTests(unittest.TestCase):
         from esk_lan import board_locator
         address = (None, None, None, None, ("10.1.2.3", 5555))
         with patch("socket.getaddrinfo", return_value=[address, address]):
-            body = dict(op="lan_resolve", host="LAB.dhcp.ti.com", port=5555)
-            self.assertEqual(LocalBoards().request(body), "10.1.2.3")
+            self.assertEqual(locator("LAB.dhcp.ti.com", 5555), "tcp://10.1.2.3:5555")
             self.assertEqual(board_locator("tcp://LAB.dhcp.ti.com:5555"), "tcp://10.1.2.3:5555")
         with patch("socket.getaddrinfo", return_value=[address, (None, None, None, None, ("8.8.8.8", 5555))]):
             with self.assertRaises(ValueError):
-                LocalBoards().request(body)
+                locator("LAB.dhcp.ti.com", 5555)
 
     def test_dhcp_registered_dns_names_resolve_to_one_private_address(self):
         for host in ("lab-bench", "lab-bench.dhcp.ti.com"):
